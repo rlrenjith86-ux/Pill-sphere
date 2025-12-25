@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Smart Medicine Box</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1f4037">
+
+  <style>
+    body {
+      font-family: Arial;
+      background: linear-gradient(to right, #1f4037, #99f2c8);
+      text-align: center;
+      padding: 20px;
+      color: #fff;
+    }
+    .box {
+      background: rgba(0,0,0,0.3);
+      padding: 20px;
+      border-radius: 15px;
+      margin-top: 20px;
+    }
+    input, button {
+      width: 90%;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 10px;
+      border: none;
+      font-size: 16px;
+    }
+    button {
+      background: #00ffcc;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+
+<body onload="autoLogin()">
+
+<!-- SIGN UP -->
+<div id="signupBox" class="box">
+  <h2>📝 Sign Up</h2>
+  <input type="email" id="su_email" placeholder="Email">
+  <input type="password" id="su_pass" placeholder="Password">
+  <button onclick="signup()">Create Account</button>
+  <p class="link" onclick="showLogin()">Already have an account? Login</p>
+</div>
+
+<!-- LOGIN -->
+<div id="loginBox" class="box hidden">
+  <h2>🔐 Login</h2>
+  <input type="email" id="li_email" placeholder="Email">
+  <input type="password" id="li_pass" placeholder="Password">
+  <button onclick="login()">Login</button>
+  <p class="link" onclick="showSignup()">Create New Account</p>
+</div>
+
+<!-- MAIN APP -->
+<div id="appBox" class="box hidden">
+  <h2>💊 Smart Medicine Box</h2>
+  <input id="medicine" placeholder="Medicine Name">
+  <input id="dose" type="number" placeholder="Dose (tablets)">
+  <input id="time" type="time">
+  <button onclick="saveSchedule()">💾 Save Schedule</button>
+  <button onclick="sendToESP()">📤 Send to Medicine Box</button>
+</div>
+
+<script>
+const BOT_TOKEN = "YOUR_BOT_TOKEN";
+const CHAT_ID = "YOUR_CHAT_ID";
+
+/* AUTO LOGIN */
+function autoLogin() {
+  if (localStorage.getItem("loggedIn") === "true") {
+    openApp();
+    loadSavedData();
+  } else {
+    showSignup(); // Show signup first for new user
+  }
+}
+
+/* SIGN UP FUNCTION */
+function signup() {
+  const email = document.getElementById("su_email").value;
+  const pass = document.getElementById("su_pass").value;
+
+  if (!email || !pass) {
+    alert("Please fill all fields");
+    return;
+  }
+
+  localStorage.setItem("userEmail", email);
+  localStorage.setItem("userPass", pass);
+  localStorage.setItem("loggedIn", "true");
+  alert("Account created successfully!");
+  openApp();
+}
+
+/* LOGIN FUNCTION */
+function login() {
+  const email = document.getElementById("li_email").value;
+  const pass = document.getElementById("li_pass").value;
+
+  const savedEmail = localStorage.getItem("userEmail");
+  const savedPass = localStorage.getItem("userPass");
+
+  if (email === savedEmail && pass === savedPass) {
+    localStorage.setItem("loggedIn", "true");
+    openApp();
+  } else {
+    alert("Invalid email or password");
+  }
+}
+
+/* OPEN APP */
+function openApp() {
+  document.getElementById("signupBox").classList.add("hidden");
+  document.getElementById("loginBox").classList.add("hidden");
+  document.getElementById("appBox").classList.remove("hidden");
+}
+
+/* SHOW PAGES */
+function showLogin() {
+  document.getElementById("signupBox").classList.add("hidden");
+  document.getElementById("loginBox").classList.remove("hidden");
+}
+function showSignup() {
+  document.getElementById("loginBox").classList.add("hidden");
+  document.getElementById("signupBox").classList.remove("hidden");
+}
+
+/* SAVE MEDICINE DATA PERMANENTLY */
+function saveSchedule() {
+  const data = {
+    medicine: document.getElementById("medicine").value,
+    dose: document.getElementById("dose").value,
+    time: document.getElementById("time").value
+  };
+
+  localStorage.setItem("medicineData", JSON.stringify(data));
+  alert("✅ Medicine details saved permanently");
+}
+
+/* LOAD SAVED DATA */
+function loadSavedData() {
+  const data = JSON.parse(localStorage.getItem("medicineData"));
+  if (data) {
+    document.getElementById("medicine").value = data.medicine;
+    document.getElementById("dose").value = data.dose;
+    document.getElementById("time").value = data.time;
+  }
+}
+
+/* SEND DATA TO ESP32 VIA TELEGRAM */
+function sendToESP() {
+  const data = JSON.parse(localStorage.getItem("medicineData"));
+  if (!data) {
+    alert("No medicine data saved");
+    return;
+  }
+
+  const message =
+    `💊 Medicine Schedule\nMedicine: ${data.medicine}\nDose: ${data.dose}\nTime: ${data.time}`;
+
+  const url = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage?chat_id=${CHAT_ID}&text=${encodeURIComponent(message)}`;
+
+  fetch(url)
+    .then(() => alert("📤 Sent to Medicine Box"))
+    .catch(() => alert("❌ Failed to send"));
+}
+
+/* REGISTER SERVICE WORKER */
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("service-worker.js")
+    .then(() => console.log("Service Worker Registered"))
+    .catch(() => console.log("Service Worker Registration Failed"));
+}
+</script>
+
+</body>
+</html>
